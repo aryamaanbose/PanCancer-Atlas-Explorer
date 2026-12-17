@@ -12,7 +12,9 @@ From the new source directory on Snellius, submit the packaging job using the sc
 bash snellius_release.sh --partition=genoa --account=YOUR_ACCOUNT
 ```
 
-This first checks basic file structure and prints the chosen paths. It uses the existing project Python if the new checkout has no virtual environment. It searches for the cache in the release folder first and the original project's data folder second. Choose the correct path explicitly if you keep multiple versions.
+The helper prints the chosen paths and checks the data structure. It uses the existing project Python if the new checkout has no virtual environment. The same interpreter path is passed directly to the batch script. Compare the **Preflight Python** line in your terminal with **Packaging Python** in the job log. Both the virtual environment and the base Python it links to need to be visible on the compute node. You do not have to activate the environment first.
+
+The helper searches for the cache in the release folder first and the original project's data folder second. Choose the correct path explicitly if you keep multiple versions.
 
 ```bash
 export ATLAS_PROJECT="$HOME/projects/PanCancer-Atlas-Explorer"
@@ -31,11 +33,13 @@ Use the job ID that the helper printed. For example, replace JOB_ID below.
 
 ```bash
 squeue -j JOB_ID
-tail -f atlas_zip_JOB_ID.log
+tail -F atlas_zip_JOB_ID.log
 sacct -j JOB_ID --format=JobID,State,ExitCode,Elapsed,MaxRSS
 ```
 
-Look for **Ready to send**, a completed job with exit code 0, and both final files. A partial file indicates an incomplete build. Check the log, your quota and the job state before retrying. The packer refuses to overwrite existing files. Use a new output directory for another build.
+The log appears when the job starts. Press Ctrl+C to stop following it. Look for **Ready to send**, a completed job with exit code 0, and both final files. A partial file indicates an incomplete build. Check the log, your quota and the job state before retrying. The packer refuses to overwrite existing files. Use a new output directory for another build.
+
+If the submission check passes but an older job reports “Run bash install.sh or set ATLAS_PYTHON”, update the checkout with `git pull --ff-only` and resubmit once using the helper above. For direct Slurm submission with an external environment, use `sbatch package.slurm --python "$ATLAS_PYTHON" "$DATA" "$OUTPUT/PanCancer-Atlas-Data.zip"`. Set the interpreter to the absolute path inside the virtual environment and preserve its Python symlink.
 
 The packer checks the expected 6,743,204 × 41,843 shape, CSR dimensions, required cache fields and sample linkage. It compares every cell and gene position and index to the source and compares UMAP coordinates and selected cell annotations in chunks. This catches many stale cache errors. It does not adjudicate scientific labels or independently verify the expression scale. Check the logged sample coverage against your reconciliation results. Confirm any unresolved clinical text, identifier sharing permissions, consent restrictions and data-use terms before transfer.
 

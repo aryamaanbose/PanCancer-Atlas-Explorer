@@ -20,12 +20,17 @@ fi
 if [[ -e "$out" || -e "$out.partial" || -e "$out.sha256" ]]; then
     echo "An archive, checksum or partial already exists at $out. Inspect it first or set ATLAS_ZIP to another path." >&2; exit 1
 fi
-if [[ -z "${ATLAS_PYTHON:-}" ]]; then
-    if [[ -x .venv/bin/python ]]; then export ATLAS_PYTHON="$PWD/.venv/bin/python"
-    else export ATLAS_PYTHON="$old/.venv/bin/python"; fi
+py=${ATLAS_PYTHON:-}
+if [[ -z "$py" ]]; then
+    if [[ -x .venv/bin/python ]]; then py="$PWD/.venv/bin/python"
+    else py="$old/.venv/bin/python"; fi
 fi
-[[ -x "$ATLAS_PYTHON" ]] || { echo "Set ATLAS_PYTHON to a working Python, or run bash install.sh." >&2; exit 1; }
+# Keep the venv symlink. Resolving it to the base executable drops venv packages.
+if [[ "$py" != /* ]]; then py="$PWD/$py"; fi
+[[ -f "$py" && -x "$py" ]] || { echo "Cannot run $py. Set ATLAS_PYTHON to a working Python path, or run bash install.sh." >&2; exit 1; }
+printf 'Preflight Python  %s\n' "$py"
 printf 'Atlas folder  %s\nSample TSV    %s\nCache         %s\nOutput        %s\n' "$data" "$tsv" "$cache" "$out"
-"$ATLAS_PYTHON" release.py check "$data" --cache "$cache" --tsv "$tsv"
-job=$(sbatch --parsable "$@" package.slurm "$data" "$out" --cache "$cache" --tsv "$tsv")
-printf 'Job %s submitted. Monitor with squeue -j %s and tail -f atlas_zip_%s.log\n' "$job" "${job%%;*}" "${job%%;*}"
+"$py" release.py check "$data" --cache "$cache" --tsv "$tsv"
+# Slurm may start the batch step with a different set of environment variables.
+job=$(sbatch --parsable "$@" package.slurm --python "$py" "$data" "$out" --cache "$cache" --tsv "$tsv")
+printf 'Job %s submitted. Monitor with squeue -j %s and tail -F atlas_zip_%s.log\n' "$job" "${job%%;*}" "${job%%;*}"

@@ -1,6 +1,8 @@
 import hashlib
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -43,6 +45,48 @@ class ReleaseTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.env.stop()
         cls.tmp.cleanup()
+
+    def test_batch_python(self):
+        """A fresh checkout must reuse the selected venv even with an empty job environment."""
+        checkout = self.root / "new checkout"
+        checkout.mkdir()
+        for name in ("snellius_release.sh", "package.slurm", "prepare_data_zip.sh",
+                     "release.py", "cohort.py"):
+            shutil.copy2(ROOT / name, checkout)
+        old = self.root / "working project"
+        interpreter = old / ".venv/bin/python"
+        interpreter.parent.mkdir(parents=True)
+        # Keep the interpreter path intact, including spaces.
+        interpreter.write_text('#!/usr/bin/env bash\nexec "' + sys.executable + '" "$@"\n')
+        interpreter.chmod(0o700)
+        stub = checkout / "sbatch"
+        stub.write_text(
+            "#!/usr/bin/env bash\nset -eu\n"
+            '[[ "$1" == --parsable && "$2" == --partition=test ]]\n'
+            'shift 2\nprintf "%s\\0" "$@" > submitted.args\necho 12345\n'
+        )
+        stub.chmod(0o700)
+        result = subprocess.run(
+            ["bash", str(checkout / "snellius_release.sh"), "--partition=test"],
+            env={"PATH":str(checkout)+":/usr/bin:/bin", "ATLAS_PROJECT":str(old),
+                 "ATLAS_DATA_DIR":str(self.root)},
+            text=True, capture_output=True, check=True,
+        )
+        self.assertIn("Job 12345 submitted", result.stdout)
+        self.assertIn("Atlas structure OK",result.stdout)
+        args = (checkout / "submitted.args").read_bytes().decode().split("\0")[:-1]
+        self.assertEqual(args[:3], ["package.slurm","--python",str(interpreter)])
+        batch = subprocess.run(
+            ["bash",str(checkout / args[0]), *args[1:]],
+            cwd=self.root,
+            env={"PATH":"/usr/bin:/bin", "SLURM_SUBMIT_DIR":str(checkout)},
+            capture_output=True, text=True,
+        )
+        self.assertIn(str(interpreter), batch.stdout)
+        # The real packer must start and reject this miniature atlas as a full release.
+        self.assertEqual(batch.returncode, 1, batch.stderr)
+        self.assertIn("Expected (6743204, 41843), got (22, 4)",batch.stderr)
+        self.assertFalse((self.root / "PanCancer-Atlas-Data.zip").exists())
 
     def test_zip(self):
         dest = self.root / "test.zip"
