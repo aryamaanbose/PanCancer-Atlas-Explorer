@@ -3,9 +3,12 @@
 !portal.py
 !polish.py
 !study.py
+!cohort.py
 !expression.py
 !exports.py
 !build_atlas_cache.py
+!release.py
+!DATA_README.md
 !requirements.txt
 !.streamlit/
 !.streamlit/config.toml
