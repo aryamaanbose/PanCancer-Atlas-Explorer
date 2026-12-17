@@ -42,13 +42,27 @@ PYTHON=python3.12 bash install.sh
 bash launch.sh ../atlas-data 8501
 ```
 
-Keep the app running and privately forward port **8501** from the compute node. If SSH via the login host is permitted, run this **on your laptop** using the compute hostname printed by the launcher.
+### Open the app
+
+Keep the launcher running. **Forwarding to your laptop is optional.** Choose the option that fits your session.
+
+- **Browser on the same compute node** (for example, inside a remote desktop) — open [http://127.0.0.1:8501](http://127.0.0.1:8501) directly.
+- **Cluster portal or remote IDE** — if your session provides a private preview for port **8501**, open the URL it provides.
+
+<details>
+<summary>Optional · Open in your laptop browser via SSH</summary>
+
+If your cluster permits SSH to the compute node via the login host, run this in a terminal **on your laptop**. Replace the placeholders with your username, login host and the compute hostname printed by the launcher.
 
 ```bash
 ssh -N -J USER@LOGIN_HOST -L 127.0.0.1:8501:127.0.0.1:8501 USER@COMPUTE_HOST
 ```
 
-Open [http://127.0.0.1:8501](http://127.0.0.1:8501). When finished, press Ctrl+C in both terminals and end your allocation.
+Keep the tunnel running and open [http://127.0.0.1:8501](http://127.0.0.1:8501) on your laptop. Press Ctrl+C in the tunnel terminal to disconnect.
+
+</details>
+
+When finished, press Ctrl+C in the launcher terminal and end your compute allocation.
 
 ## What can I explore?
 
@@ -73,6 +87,6 @@ export ATLAS_DATA_DIR="$PWD/../atlas-data"
 docker compose up --build
 ```
 
-Open [http://127.0.0.1:8501](http://127.0.0.1:8501), using the same private forwarding step if running remotely. Stop with `docker compose down`.
+Use the same [browser options](#open-the-app) above. Stop with `docker compose down`.
 
 [Preparing a release for collaborators](MAINTAINERS.md)
