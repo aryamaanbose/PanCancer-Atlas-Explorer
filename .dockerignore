@@ -1,0 +1,12 @@
+**
+!app.py
+!portal.py
+!polish.py
+!study.py
+!expression.py
+!exports.py
+!build_atlas_cache.py
+!requirements.txt
+!.streamlit/
+!.streamlit/config.toml
+!Dockerfile

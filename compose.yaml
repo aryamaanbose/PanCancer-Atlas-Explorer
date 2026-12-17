@@ -1,0 +1,7 @@
+services:
+  atlas:
+    build: .
+    ports:
+      - '127.0.0.1:8501:8501'
+    volumes:
+      - ${ATLAS_DATA_DIR:?Set ATLAS_DATA_DIR}:/atlas_data:ro

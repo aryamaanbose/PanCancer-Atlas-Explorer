@@ -1,0 +1,16 @@
+data/
+atlas_data/
+*.h5ad
+*.h5
+*.parquet
+*.tsv
+*.csv
+*.zip
+*.log
+*.partial
+.venv/
+__pycache__/
+*.pyc
+.env
+.streamlit/secrets.toml
+*_backup*

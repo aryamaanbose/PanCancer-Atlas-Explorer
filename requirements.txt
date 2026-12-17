@@ -1,0 +1,9 @@
+plotly>=5.15
+pandas
+numpy
+h5py
+pyarrow
+duckdb
+anndata>=0.11
+scipy
+streamlit>=1.40
