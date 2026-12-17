@@ -316,6 +316,7 @@ elif page == "Overview":
             x="n" if kind == "Horizontal bar" else g,
             y=g if kind == "Horizontal bar" else "n",
             color=hue,
+            labels=LABELS,
             barmode="stack" if measure == "Cells" else "group",
             orientation="h" if kind == "Horizontal bar" else "v",
         )
@@ -437,6 +438,9 @@ elif page == "Atlas Analysis":
             max_selections=6,
             format_func=lambda v: LABELS.get(v, v),
         )
+        selected_annotations = [c for c in cs if c.startswith("refined_")]
+        if selected_annotations:
+            st.caption("AnnData obs columns · " + ", ".join(f"`{c}`" for c in selected_annotations))
         d = sample([x, y] + cs + hover, limit, seed)
         if cs:
             from plotly.subplots import make_subplots
@@ -566,12 +570,13 @@ elif page == "Atlas Analysis":
             / d.groupby(a if scale == "Row percentages" else b).n.transform("sum")
         )
         if mode == "Composition":
-            chart(px.bar(d, x=a, y="value", color=b), "composition")
+            chart(px.bar(d, x=a, y="value", color=b, labels=LABELS), "composition")
         else:
             chart(
                 px.imshow(
                     d.pivot(index=a, columns=b, values="value").fillna(0),
                     aspect="auto",
+                    labels={"x": LABELS.get(b, b), "y": LABELS.get(a, a)},
                     color_continuous_scale="Teal",
                 ),
                 "cross_tabs",
@@ -629,7 +634,7 @@ elif page == "Atlas Analysis":
                 z = d.assign(expression=v)
                 umap(z, "expression", "gene_" + str(g))
                 chart(
-                    px.violin(z, x=group, y="expression", box=True), "violin_" + str(g)
+                    px.violin(z, x=group, y="expression", box=True, labels=LABELS), "violin_" + str(g)
                 )
                 s = (
                     z.assign(detected=v > 0)
@@ -656,6 +661,7 @@ elif page == "Atlas Analysis":
                     size_max=28,
                     range_color=None,
                     labels={
+                        **LABELS,
                         "percent": "Detected cells (%)",
                         "mean": "Mean stored expression",
                     },
@@ -737,6 +743,7 @@ else:
     cs = st.multiselect(
         "Metadata columns",
         fields,
+        format_func=lambda c: f"{c} · {LABELS[c]}" if c.startswith("refined_") and c in LABELS else c,
         default=["Study", "Sample_uid", "Cancer", "refined_cell_type"],
     )
     limit = st.number_input("Maximum rows", 1000, 250000, 100000, 1000)

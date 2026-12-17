@@ -4,17 +4,17 @@ import streamlit as st
 TREE = {
     "Cell identity": {
         "refined_l0": (
-            "Malignancy",
+            "Refined L0 · Malignancy",
             "Cell",
             "Malignant versus nonmalignant classification.",
         ),
-        "refined_l1": ("Compartment", "Cell", "Broad cellular compartment."),
-        "refined_l2": ("Lineage", "Cell", "Broad cellular lineage."),
-        "refined_l3": ("Major cell type", "Cell", "Major cell population."),
-        "refined_l4": ("Cell subtype", "Cell", "More detailed cellular subtype."),
-        "refined_l5": ("Fine subtype", "Cell", "Finest hierarchical annotation."),
+        "refined_l1": ("Refined L1 · Compartment", "Cell", "Broad cellular compartment."),
+        "refined_l2": ("Refined L2 · Lineage", "Cell", "Broad cellular lineage."),
+        "refined_l3": ("Refined L3 · Major cell type", "Cell", "Major cell population."),
+        "refined_l4": ("Refined L4 · Cell subtype", "Cell", "More detailed cellular subtype."),
+        "refined_l5": ("Refined L5 · Fine subtype", "Cell", "Finest hierarchical annotation."),
         "refined_cell_type": (
-            "Final cell label",
+            "Refined cell type · Final label",
             "Cell",
             "Final refined cell-type label; not necessarily identical to L5.",
         ),

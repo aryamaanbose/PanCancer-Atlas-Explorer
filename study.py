@@ -291,8 +291,7 @@ def show_studies(Q, table, evidence, chart, fields):
                 "Cancer",
                 "assay",
                 "cells_or_nuclei",
-                "refined_l1",
-                "refined_l3",
+                *(f"refined_l{i}" for i in range(6)),
                 "refined_cell_type",
                 "site_status",
                 "metadata_review_required",
@@ -360,7 +359,7 @@ def show_studies(Q, table, evidence, chart, fields):
             fig = px.imshow(
                 pivot,
                 aspect="auto",
-                labels={"color": label},
+                labels={"color": label, "x": LABELS.get(field, field), "y": "Study"},
                 height=max(370, 28 * len(pivot) + 230),
             )
         chart(fig, "study_comparison")

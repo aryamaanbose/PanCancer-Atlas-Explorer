@@ -157,6 +157,13 @@ class ReleaseTest(unittest.TestCase):
             export.obs_names.tolist(), full.obs_names[sorted(rows)].tolist()
         )
 
+    def test_refined_labels(self):
+        from portal import LABELS
+
+        descriptions = ["Malignancy", "Compartment", "Lineage", "Major cell type", "Cell subtype", "Fine subtype"]
+        for i, description in enumerate(descriptions):
+            self.assertEqual(LABELS[f"refined_l{i}"], f"Refined L{i} · {description}")
+
     def test_interface(self):
         test = AppTest.from_file(str(ROOT / "app.py"), default_timeout=45).run()
 
@@ -179,6 +186,9 @@ class ReleaseTest(unittest.TestCase):
         checked()
         nav("Study Explorer")
         self.assertEqual(metric("Linked IDs"), "4 / 5")
+        compare = next(s for s in test.selectbox if s.label == "Compare by")
+        self.assertIn("Refined L1 · Compartment", compare.options)
+        self.assertIn("Refined L3 · Major cell type", compare.options)
         for page in (
             "Clinical",
             "Methods",
