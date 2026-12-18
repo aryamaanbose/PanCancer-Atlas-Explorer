@@ -5,20 +5,25 @@ from pathlib import Path
 
 import streamlit as st
 
-from web_bundle import fetch, fetch_github, validate
+# A live Streamlit process can retain an older web_bundle in sys.modules.
+# Resolve the helpers from the same checkout as this entry point on each rerun.
+helpers = runpy.run_path(str(Path(__file__).with_name("web_bundle.py")))
+if not all(callable(helpers.get(name)) for name in ("fetch", "fetch_github", "validate")):
+    st.error("Web deployment is incomplete. Reboot the app from Streamlit Cloud to load matching files.")
+    st.stop()
 
 
 @st.cache_resource(show_spinner="Loading the private atlas cache…")
 def load_release(url, digest, repo="", tag="", _token=""):
     if repo:
-        return fetch_github(repo, tag, _token, digest)
-    return fetch(url, digest)
+        return helpers["fetch_github"](repo, tag, _token, digest)
+    return helpers["fetch"](url, digest)
 
 
 try:
     if os.getenv("ATLAS_WEB_DATA"):
         folder = Path(os.environ["ATLAS_WEB_DATA"]).resolve()
-        validate(folder)
+        helpers["validate"](folder)
     else:
         private = st.secrets["atlas"]
         bundle = load_release(

@@ -40,7 +40,14 @@ class WebTest(unittest.TestCase):
             sampled = points(cache, evidence, ["Cancer"], where, args, 12, 3, 42)
             self.assertEqual(list(sampled.row_id), list(exact.row_id))
             self.assertEqual(len(points(cache, evidence, [], where, args, 12, 50, 42)), 12)
-            app = AppTest.from_file(str(ROOT / "online.py"), default_timeout=60).run()
+            # Simulate an old import retained across a Streamlit redeploy.
+            import web_bundle
+            previous = web_bundle.fetch_github
+            del web_bundle.fetch_github
+            try:
+                app = AppTest.from_file(str(ROOT / "online.py"), default_timeout=60).run()
+            finally:
+                web_bundle.fetch_github = previous
             self.assertFalse(app.exception or app.error)
             self.assertIn("22", [m.value for m in app.metric])
             for page in ["Study Explorer", "Atlas Analysis", "Downloads", "Tutorial"]:
