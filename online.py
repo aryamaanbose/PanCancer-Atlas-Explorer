@@ -1,5 +1,7 @@
 """Metadata-only entry point. Access control is provided by the private host."""
 import os
+import re
+import zipfile
 import runpy
 from pathlib import Path
 
@@ -20,20 +22,53 @@ def load_release(url, digest, repo="", tag="", _token=""):
     return helpers["fetch"](url, digest)
 
 
-try:
+def setting(config, key):
+    return str(config.get(key, "")).strip()
+
+
+def resolve_folder():
     if os.getenv("ATLAS_WEB_DATA"):
-        folder = Path(os.environ["ATLAS_WEB_DATA"]).resolve()
-        helpers["validate"](folder)
-    else:
+        local = Path(os.environ["ATLAS_WEB_DATA"]).resolve()
+        helpers["validate"](local)
+        return local
+    try:
         private = st.secrets["atlas"]
-        bundle = load_release(
-            private.get("url", ""), private["sha256"],
-            private.get("github_repo", ""), private.get("github_tag", ""),
-            private.get("github_token", ""),
-        )
-        folder = Path(bundle.name)
-except Exception:
-    st.error("Metadata unavailable. Ask the host to check the data source, access credentials and archive checksum.")
+        if not hasattr(private, "get"):
+            raise ValueError()
+    except Exception:
+        raise helpers["BundleError"]("Configuration: save a valid [atlas] section in Streamlit Secrets.") from None
+    digest = setting(private, "sha256").lower().removeprefix("sha256:")
+    if not re.fullmatch("[0-9a-f]{64}", digest):
+        raise helpers["BundleError"]("Configuration: sha256 must contain 64 hexadecimal characters.")
+    repo = setting(private, "github_repo")
+    url = setting(private, "url")
+    if not repo and not url:
+        raise helpers["BundleError"]("Configuration: set github_repo or url under [atlas].")
+    token = setting(private, "github_token")
+    tag = setting(private, "github_tag")
+    if repo and not tag:
+        raise helpers["BundleError"]("Configuration: github_tag is missing.")
+    if repo and not token:
+        raise helpers["BundleError"]("Configuration: github_token is missing.")
+    bundle = load_release(url, digest, repo, tag, token)
+    return Path(bundle.name)
+
+
+try:
+    folder = resolve_folder()
+except Exception as error:
+    # Never print raw exceptions, URLs, authentication headers or secret values.
+    if isinstance(error, helpers["BundleError"]):
+        message = str(error)
+    elif isinstance(error, zipfile.BadZipFile):
+        message = "Archive: invalid ZIP or incomplete download."
+    elif isinstance(error, TimeoutError):
+        message = "Network timeout. Retry the download."
+    elif isinstance(error, OSError):
+        message = "Network or temporary storage failure. Check host connectivity and disk space."
+    else:
+        message = "Unexpected loader failure. Check the deployed Python version and release format."
+    st.error("Metadata unavailable. " + message)
     st.stop()
 
 os.environ.update(ATLAS_METADATA_ONLY="1", ATLAS_CACHE=str(folder / "atlas_cache"),

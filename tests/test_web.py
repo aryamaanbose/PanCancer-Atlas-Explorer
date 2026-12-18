@@ -95,3 +95,31 @@ class WebTest(unittest.TestCase):
                     else:
                         storage.request.assert_not_called()
             self.assertEqual(unpack.call_count, 2)
+
+    def test_cloud_diagnostics(self):
+        from unittest.mock import MagicMock
+        import io
+        with patch.dict(os.environ), patch("http.client.HTTPSConnection") as https:
+            os.environ.pop("ATLAS_WEB_DATA", None)
+            app = AppTest.from_file(str(ROOT / "online.py"), default_timeout=60)
+            config = dict(github_repo="owner/repo", github_tag="atlas-v1",
+                          github_token="secret-marker", sha256="a"*64)
+            app.secrets["atlas"] = config
+
+            def reply(body, code=200):
+                conn = MagicMock()
+                response = io.BytesIO(body)
+                response.status = code
+                conn.getresponse.return_value = response
+                return conn
+
+            for responses, expected in [
+                ([reply(b"secret-marker", 401)], "Repository HTTP 401"),
+                ([reply(b'{"private":true}'), reply(b"", 404)], "Release HTTP 404"),
+                ([reply(b'{"private":true}'), reply(b'{"assets":[]}')], "Asset missing"),
+            ]:
+                https.side_effect = responses
+                app.run()
+                self.assertFalse(app.exception)
+                self.assertIn(expected, app.error[0].value)
+                self.assertNotIn("secret-marker", app.error[0].value)
