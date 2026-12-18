@@ -347,6 +347,119 @@ def metadata(query, fields, quote):
             branch(d, 0)
 
 
+def _open_studies():
+    st.session_state["nav"] = "Study Explorer"
+    st.session_state["study_view"] = "Compare"
+
+
+def study_guide():
+    st.markdown("#### What can you find in Study Explorer?")
+    st.markdown(
+        "Search for a study accession, sample ID, author, tissue, drug or protocol. "
+        "A hit returns the **whole matching study** within your sidebar filters. "
+        "Use **Inspect studies** to focus on one or more results."
+    )
+    st.caption(
+        "Fields vary by source. Open each question below to see where to look and how to interpret the results."
+    )
+    with st.expander("Compare · Which studies have enough samples for my question?", expanded=True):
+        st.markdown(
+            "Check **Cells**, **Sample IDs**, **Patient IDs** and **Linked IDs**. "
+            "A large cell count can come from a single donor. Compare sample and patient counts "
+            "by cancer, collection site or treatment before choosing a cohort. "
+            "An ID can contribute to several categories.\n\n"
+            "Select **Cells** and a refined annotation level to compare cell composition. "
+            "The chart shows up to 20 studies ranked by cell count. Open the comparison table "
+            "for all selected studies. A linked ID means a matching sample record exists. "
+            "Check the coverage of the specific field you need."
+        )
+    with st.expander("Clinical · Where was the sample taken and what was the clinical context?"):
+        st.markdown(
+            "- **Origin and collection** — compare the original atlas organ, primary tumour site, "
+            "physical sampling site, detailed location, tissue region and procedure. "
+            "For example, a lung tumour sampled in the liver can have different primary and sampling sites.\n"
+            "- **Sample type** — distinguish primary, metastatic, recurrent, adjacent normal, "
+            "healthy donor and blood samples where annotated. Use the sample type to identify metastases. "
+            "Organ naming differences alone can produce a mismatch.\n"
+            "- **Disease and treatment** — check cancer subtype, histology, clinical label, reported "
+            "stage or grade, treatment status and treatment details. Verify whether treatment preceded "
+            "collection in the clinical quote. Grade and stage describe different properties.\n"
+            "- **Cell enrichment** — check whether the sample represents whole tissue, a sorted "
+            "population such as CD45-positive cells, or tumour-enriched material."
+        )
+    with st.expander("Methods · How was the tissue prepared, sequenced and processed?"):
+        st.markdown(
+            "- **Preparation** — look for tissue preservation, dissociation, cells versus nuclei and "
+            "multiplexing. For the collection procedure and cell sorting, also check **Clinical**.\n"
+            "- **Library and sequencing** — compare assay, chemistry version, library strategy, "
+            "source, selection and molecule type. Check the sequencer named in the protocol against "
+            "the GEO instrument and platform.\n"
+            "- **Processing** — inspect the reference genome, processing pipeline and reported QC "
+            "thresholds. Look for protocol wording in the technical quote under **Sample record**."
+        )
+        st.info(
+            "Before comparing immune fractions, check whether one study sorted for immune cells. "
+            "Sorting changes which populations could enter the experiment."
+        )
+    with st.expander("Publications · Which paper and dataset describe this sample?"):
+        st.markdown(
+            "Find the citation, DOI (`paper_doi`) and PubMed ID. Use **Open source** for recognised "
+            "links. Compare the atlas study label (`Study`) with the recovered study "
+            "(`original_study`) and source dataset.\n\n"
+            "Use the sample table to connect `Sample_uid` to a GEO sample accession (GSM), "
+            "BioSample or SRA identifier. **Sample record** also links recognised GEO study (GSE), "
+            "GSM and E-MTAB identifiers. Check the paper and repository record when a protocol "
+            "varies between samples."
+        )
+    with st.expander("Evidence · What supports the annotation and does it need review?"):
+        st.markdown(
+            "Check **how the sample was matched** separately from **how strongly the source "
+            "supports a label**. Inspect the matching method and confidence, label source, "
+            "evidence level, review flags and reasons. Check for discrepancies in tissue, "
+            "organ or sequencer annotations.\n\n"
+            "Compare the source wording with the assigned label. Look for quote verification "
+            "flags and any paper-derived alternatives. A cohort-wide statement may not apply "
+            "to every sample. Follow up on low-confidence or conflicting records before inclusion."
+        )
+    with st.expander("Sample record · Where can I read the original quotes for one sample?"):
+        st.markdown(
+            "Choose a `Sample_uid` under **Find a sample by ID**. The record shows available "
+            "source excerpts above the nonblank fields.\n\n"
+            "| Excerpt | What to check |\n"
+            "|---|---|\n"
+            "| Site quote (`site_quote`) | Organ, biopsy location, lesion type and tissue region |\n"
+            "| Clinical quote (`clinical_quote`) | Diagnosis, stage, recurrence and treatment history |\n"
+            "| Technical quote (`technical_quote`) | Preservation, dissociation, sorting, library preparation and sequencing |\n"
+            "| Paper quote (`p_quote`) | Supporting text from the publication, where available |"
+        )
+        st.caption("An absent quote does not rule out a treatment, condition or preparation step.")
+    with st.expander("All fields · How can I audit or export my sample selection?"):
+        st.markdown(
+            "Download the CSV for one row per study and known sample ID. Fields prefixed "
+            "`atlas__` summarise cell annotations. Compare them with the linked sample metadata "
+            "and retain `Sample_uid` for joining to AnnData. Cells without an ID still contribute "
+            "to cell counts but cannot appear as identified samples.\n\n"
+            "**Coverage** in the detail views uses all distinct known sample IDs in the selection, "
+            "including unlinked IDs. **No label** (`NA`) means a label is missing. "
+            "**Source silent** (`not_stated`) means the source was read and did not specify a value. "
+            "**No TSV match** means the sample ID has no linked metadata row."
+        )
+    st.markdown("#### Try it · Find liver metastases suitable for comparing immune cells")
+    st.markdown(
+        "1. In the sidebar, select **Physical sampling site** = `Liver` and **Sample type** = "
+        "`metastasis`. Keep **Primary site** separate so you can compare tumour origins.\n"
+        "2. In **Clinical**, use **Inspect sample distribution** to choose cell enrichment. "
+        "Limit the table to `whole_tissue` if available. In **Methods**, check cells versus nuclei "
+        "and chemistry. Use the sidebar for criteria you want to keep across views.\n"
+        "3. Review individual site, clinical and technical quotes in **Sample record**. "
+        "Confirm the original study in **Publications**.\n"
+        "4. Return to **Clinical**, reapply the table selection and choose **Use these sample IDs "
+        "in Atlas Analysis**. Check the matching cell count, then compare refined cell types. "
+        "For all samples in matching studies, choose **Use these studies in Atlas Analysis** instead."
+    )
+    st.button("Open Study Explorer", on_click=_open_studies, key="guide_studies", type="primary")
+
+
 def tutorial():
     st.header("Your atlas, step by step")
     st.caption(
@@ -355,7 +468,7 @@ def tutorial():
     tabs = st.tabs(
         [
             "Start here",
-            "Find studies",
+            "Study Explorer",
             "Compare cells",
             "Explore genes",
             "Export to Scanpy",
@@ -370,7 +483,7 @@ def tutorial():
         ),
         (
             "Find the right cohort",
-            "Study Explorer → Search study or protocol → Use these studies in Atlas Analysis",
+            "Search studies → Check sample evidence → Apply your cohort",
             "Use Compare for denominators, Publications for source links and Sample record for quotes. For a subset, choose a field in Clinical or Methods and apply the sample IDs.",
             "Missing clinical information is not evidence of absence.",
         ),
@@ -404,6 +517,9 @@ def tutorial():
                         f'<div style="background:white;border:1px solid #dce6ed;border-top:4px solid #16828b;border-radius:12px;padding:18px;min-height:115px"><small>STEP {i + 1:02d}</small><h4>{part}</h4></div>',
                         unsafe_allow_html=True,
                     )
+            if title == "Find the right cohort":
+                study_guide()
+                continue
             st.markdown("#### What you will get")
             st.success(result)
             st.info(caution)

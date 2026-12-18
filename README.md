@@ -73,6 +73,27 @@ When finished, press Ctrl+C in the launcher terminal and end your compute alloca
 | How do cell populations differ? | **Atlas Analysis** shows linked UMAPs, cell composition, cross-tabs and gene expression for your selected cohort. |
 | How are cells annotated? | **Metadata Explorer** shows the refined L0–L5 hierarchy, field definitions and coverage. |
 
+Overview and Metadata Explorer start with common research fields. Turn on **Show additional metadata** in the sidebar for identifiers, review flags and linked fields where available. This setting leaves the cohort unchanged.
+
+<details>
+<summary><strong>Study Explorer · What can I find for each sample?</strong></summary>
+
+Open **Tutorial → Study Explorer** for a worked example. Details vary by source.
+
+| View | What to check |
+|---|---|
+| Compare | Cells, samples, patients, linked records and cell composition by study |
+| Clinical | Primary tumour site, actual biopsy location, procedure, tissue region, enrichment, histology, stage and treatment |
+| Methods | Preservation, dissociation, cells or nuclei, assay, chemistry, sequencing, reference genome and processing |
+| Publications | Citation, DOI, PubMed ID and repository accessions |
+| Evidence | Sample matching, label confidence, conflicting annotations and review flags |
+| Sample record | Original site, clinical, technical and publication quotes for a sample ID |
+| All fields | Export sample annotations and join to AnnData using `Sample_uid` |
+
+Search returns whole matching studies within the current cohort. To carry only specific samples into analysis, filter the sample table and choose **Use these sample IDs in Atlas Analysis**.
+
+</details>
+
 **App downloads** include metadata, UMAP coordinates, expression tables and AnnData subsets with all or selected genes. UMAP and expression CSVs use the displayed cells. AnnData exports sample cohorts above your chosen cell limit, with a maximum of 20,000 cells and 30 million stored entries. For all cells, use the full H5AD from the ZIP.
 
 See the [data guide](DATA_README.md) for expression scale, gene availability and annotation caveats.

@@ -232,8 +232,19 @@ def clean(d, columns):
     return d
 
 
+# Limit presentation only. Keep all columns available to filters and analysis.
+core_fields = {
+    *(f"refined_l{i}" for i in range(6)), "refined_cell_type", "Cancer", "Subtype",
+    "Tissue", "Organ", "site_primary_site", "site_sampling_site", "site_sample_type",
+    "site_histology", "site_tissue_region", "site_treatment_status", "site_cell_enrichment",
+    "study_key", "assay", "cells_or_nuclei", "cnv_status",
+}
+extended = st.sidebar.toggle(
+    "Show additional metadata", key="extended_metadata",
+    help="Expand Overview and Metadata Explorer only. Study Explorer always shows available sample details. Filters and counts stay unchanged.",
+)
 if page == "Metadata Explorer":
-    metadata(query, fields, quoted)
+    metadata(query, fields if extended else [c for c in fields if c in core_fields], quoted)
 elif page == "Tutorial":
     tutorial()
 elif page == "Overview":
@@ -260,7 +271,8 @@ elif page == "Overview":
     def form(v):
         return LABELS.get(v, v)
 
-    g = a.selectbox("Group by", groups, index=groups.index("Cancer"), format_func=form)
+    overview_groups = groups if extended else [c for c in groups if c in core_fields]
+    g = a.selectbox("Group by", overview_groups, index=overview_groups.index("Cancer"), format_func=form)
     measure = c.selectbox("Measure", ["Cells", "Samples", "Patients", "Studies"])
     kind = e.selectbox(
         "Chart",
@@ -270,7 +282,7 @@ elif page == "Overview":
     )
     color = (
         b.selectbox(
-            "Colour by", ["None"] + [v for v in groups if v != g], format_func=form
+            "Colour by", ["None"] + [v for v in overview_groups if v != g], format_func=form
         )
         if kind not in ["Donut", "Treemap"]
         else "None"

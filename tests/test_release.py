@@ -184,6 +184,18 @@ class ReleaseTest(unittest.TestCase):
             return next(m.value for m in test.metric if m.label == label)
 
         checked()
+        def group_options():
+            return next(s for s in test.selectbox if s.label == "Group by").options
+
+        core = group_options()
+        self.assertIn("Refined L1 · Compartment", core)
+        test.toggle(key="extended_metadata").set_value(True).run()
+        self.assertTrue(set(core) < set(group_options()))
+        nav("Metadata Explorer")
+        self.assertIn("dict_site_status", [w.key for w in test.checkbox])
+        test.toggle(key="extended_metadata").set_value(False).run()
+        self.assertNotIn("dict_site_status", [w.key for w in test.checkbox])
+        self.assertIn("dict_refined_l1", [w.key for w in test.checkbox])
         nav("Study Explorer")
         self.assertEqual(metric("Linked IDs"), "4 / 5")
         compare = next(s for s in test.selectbox if s.label == "Compare by")
@@ -225,6 +237,12 @@ class ReleaseTest(unittest.TestCase):
         nav("Downloads")
         button("Build AnnData subset")
         nav("Tutorial")
+        guide = " ".join(item.value for item in test.markdown)
+        for key in ["site_quote", "clinical_quote", "technical_quote", "paper_doi"]:
+            self.assertIn(key, guide)
+        button("Open Study Explorer")
+        self.assertEqual(test.session_state["nav"], "Study Explorer")
+        self.assertEqual(metric("Matching cells"), "11")
         nav("Metadata Explorer")
         button("Calculate atlas-wide field coverage")
         button("Reset cohort")
