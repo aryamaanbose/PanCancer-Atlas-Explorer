@@ -12,4 +12,8 @@ export ATLAS_CACHE="${ATLAS_CACHE_OVERRIDE:-$data/atlas_cache}"
 export ATLAS_SAMPLE_METADATA="${ATLAS_TSV_OVERRIDE:-$data/sample_metadata_final.tsv}"
 "$py" release.py check "$data" --cache "$ATLAS_CACHE" --tsv "$ATLAS_SAMPLE_METADATA"
 printf 'Node %s | port %s\n' "$(hostname -f || hostname)" "$port"
-exec "$py" -m streamlit run app.py --server.address=127.0.0.1 --server.port="$port" --server.headless=true --browser.gatherUsageStats=false
+origin_args=()
+if [[ ${ATLAS_SNELLIUS_ONDEMAND:-0} == 1 ]]; then
+    origin_args+=(--server.corsAllowedOrigins=https://ondemand.snellius.surf.nl)
+fi
+exec "$py" -m streamlit run app.py --server.address=127.0.0.1 --server.port="$port" --server.headless=true --browser.gatherUsageStats=false "${origin_args[@]}"

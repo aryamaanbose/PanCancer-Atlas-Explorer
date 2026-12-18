@@ -49,6 +49,12 @@ Keep the launcher running. **Forwarding to your laptop is optional.** Choose the
 - **Browser on the same compute node** (for example, inside a remote desktop) — open [http://127.0.0.1:8501](http://127.0.0.1:8501) directly.
 - **Cluster portal or remote IDE** — if your session provides a private preview for port **8501**, open the URL it provides.
 
+**Snellius OnDemand** users can start the launcher with the following command to allow the portal origin. Open the private preview for port 8501. If the launcher is already running, stop it first with Ctrl+C.
+
+```bash
+ATLAS_SNELLIUS_ONDEMAND=1 bash launch.sh ../atlas-data 8501
+```
+
 <details>
 <summary>Optional · Open in your laptop browser via SSH</summary>
 
