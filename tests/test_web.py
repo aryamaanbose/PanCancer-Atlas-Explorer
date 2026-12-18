@@ -51,3 +51,40 @@ class WebTest(unittest.TestCase):
                     self.assertTrue(any("all matching cells" in c.value for c in app.caption))
                 if page == "Downloads":
                     self.assertNotIn("Build AnnData subset", [b.label for b in app.button])
+
+    def test_private_release(self):
+        import io
+        from unittest.mock import MagicMock
+        from web_bundle import fetch_github
+
+        def response(body, status=200):
+            result = io.BytesIO(body)
+            result.status = status
+            result.getheader = lambda *a: "https://release-assets.githubusercontent.com/file?sig=test"
+            return result
+
+        def connection(body, status=200):
+            conn = MagicMock()
+            conn.getresponse.return_value = response(body, status)
+            return conn
+
+        with patch("web_bundle.http.client.HTTPSConnection") as https, patch("web_bundle.unpack") as unpack:
+            https.side_effect = [connection(b'{"private":false}')]
+            with self.assertRaises(ValueError):
+                fetch_github("owner/data", "v1", "fake", "hash")
+            unpack.assert_not_called()
+            for redirect in (False, True):
+                api = connection(b"zip", 302 if redirect else 200)
+                storage = connection(b"zip")
+                https.side_effect = [
+                    connection(b'{"private":true}'),
+                    connection(b'{"assets":[{"name":"atlas-web.zip","state":"uploaded","id":42}]}'),
+                    api, storage,
+                ]
+                with fetch_github("owner/data", "v1", "fake", "hash"):
+                    self.assertEqual(api.request.call_args.kwargs["headers"]["Authorization"], "Bearer fake")
+                    if redirect:
+                        storage.request.assert_called_once_with("GET", "/file?sig=test")
+                    else:
+                        storage.request.assert_not_called()
+            self.assertEqual(unpack.call_count, 2)

@@ -1,5 +1,9 @@
 """Prepare a private metadata bundle or load one from a trusted signed HTTPS URL."""
 import hashlib
+import http.client
+import re
+from contextlib import closing
+from urllib.parse import quote, urlsplit
 import json
 import shutil
 import sys
@@ -48,6 +52,59 @@ def unpack(source, digest, root):
             for name in (CELLS, MANIFEST, TSV):
                 z.extract(name, root)
     validate(root)
+
+
+def fetch_github(repo, tag, token, digest):
+    """Read a named release from a private GitHub.com repo, without forwarding credentials."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_-][A-Za-z0-9_.-]*", repo):
+        raise ValueError("Expected owner/repository")
+    if not tag or not token:
+        raise ValueError("Missing tag or token")
+
+    def request(conn, path, accept):
+        conn.request("GET", path, headers={
+            "Authorization": "Bearer " + token,
+            "Accept": accept,
+            "User-Agent": "PanCancer-Atlas-Explorer",
+        })
+        return conn.getresponse()
+
+    def metadata(path):
+        with closing(http.client.HTTPSConnection("api.github.com", timeout=30)) as conn:
+            with request(conn, path, "application/vnd.github+json") as response:
+                if response.status != 200:
+                    raise ValueError("GitHub repository or release unavailable")
+                return json.load(response)
+
+    base = "/repos/" + repo
+    if metadata(base).get("private") is not True:
+        raise ValueError("Data repository must be private")
+    release = metadata(base + "/releases/tags/" + quote(tag, safe=""))
+    asset, = [a for a in release["assets"] if a["name"] == "atlas-web.zip"
+              and a["state"] == "uploaded"]
+    path = base + "/releases/assets/" + str(int(asset["id"]))
+    folder = tempfile.TemporaryDirectory()
+    with closing(http.client.HTTPSConnection("api.github.com", timeout=90)) as conn:
+        with request(conn, path, "application/octet-stream") as response:
+            if response.status == 200:
+                unpack(response, digest, Path(folder.name))
+                return folder
+            if response.status != 302:
+                raise ValueError("Release download unavailable")
+            target = urlsplit(response.getheader("Location", ""))
+    if target.scheme != "https" or target.netloc not in {
+        "release-assets.githubusercontent.com", "objects.githubusercontent.com",
+        "github-releases.githubusercontent.com",
+    }:
+        raise ValueError("Unexpected release download host")
+    # Signed storage URL gets a separate connection and no Authorization header.
+    with closing(http.client.HTTPSConnection(target.netloc, timeout=90)) as conn:
+        conn.request("GET", target.path + "?" + target.query)
+        with conn.getresponse() as response:
+            if response.status != 200:
+                raise ValueError("Asset unavailable")
+            unpack(response, digest, Path(folder.name))
+    return folder
 
 
 def fetch(url, digest):
