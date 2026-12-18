@@ -13,3 +13,6 @@
 !.streamlit/
 !.streamlit/config.toml
 !Dockerfile
+!online.py
+!web_bundle.py
+!lightweight.py

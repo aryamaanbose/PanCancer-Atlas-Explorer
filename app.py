@@ -14,6 +14,7 @@ from portal import LABELS, metadata, style, tutorial
 st.set_page_config(page_title="PanCancer Atlas Explorer", layout="wide", page_icon="🧬")
 setup()
 style()
+online = os.getenv("ATLAS_METADATA_ONLY") == "1"
 root = pathlib.Path(os.environ.get("ATLAS_CACHE", "data/atlas_cache")).resolve()
 m = json.loads((root / "manifest.json").read_text())
 
@@ -33,9 +34,25 @@ evidence = read_samples(
 )
 
 
-@st.cache_data(max_entries=14, show_spinner=False)
-def query(sql, args=()):
+# Keep atlas-wide summaries warm when users switch filters or pages.
+revision = (online, str(root), (root / "cells.parquet").stat().st_mtime_ns,
+            str(evidence_path), evidence_path.stat().st_mtime_ns if evidence_path.is_file() else 0)
+
+
+@st.cache_data(max_entries=12, show_spinner=False)
+def atlas_summary(version, sql):
+    return execute(root, evidence, sql)
+
+
+@st.cache_data(max_entries=6 if online else 14, show_spinner=False)
+def filtered_query(version, sql, args):
     return execute(root, evidence, sql, args)
+
+
+def query(sql, args=()):
+    if online and not args and ("GROUP BY" in sql or "count(" in sql):
+        return atlas_summary(revision, sql)
+    return filtered_query(revision, sql, args)
 
 
 def quoted(s):
@@ -95,7 +112,7 @@ groups = [
 
 
 @st.cache_data(max_entries=64)
-def values(c):
+def values(c, version):
     return query(
         f"SELECT DISTINCT {quoted(c)} v FROM cells WHERE {quoted(c)} IS NOT NULL ORDER BY 1 LIMIT 20000"
     ).v.tolist()
@@ -135,6 +152,8 @@ page = (
     )
     or "Overview"
 )
+if online:
+    st.sidebar.info("Metadata edition · Filters and counts use every matching cell. Only the UMAP limits displayed points. Expression requires the full local edition.")
 st.sidebar.header("Research cohort")
 st.sidebar.caption(
     "Choose a population once. Your selection follows you across analysis and downloads."
@@ -142,7 +161,7 @@ st.sidebar.caption(
 st.sidebar.button("Reset cohort", on_click=reset)
 selected = st.sidebar.multiselect(
     "Studies · empty means all",
-    values("study_key"),
+    values("study_key", revision),
     key="studies_scope",
     help="Recovered study when available. Atlas labels are used as a fallback.",
 )
@@ -166,7 +185,7 @@ for c in st.sidebar.multiselect(
     key="filter_fields",
     format_func=lambda c: LABELS.get(c, c),
 ):
-    add(c, st.sidebar.multiselect(LABELS.get(c, c), values(c), key="filter_" + c))
+    add(c, st.sidebar.multiselect(LABELS.get(c, c), values(c, revision), key="filter_" + c))
 numeric = [v for v in fields if v.startswith("qc_") and v not in cats]
 if numeric:
     for c in st.sidebar.multiselect(
@@ -218,6 +237,9 @@ x, y = "X_umap_x", "X_umap_y"
 
 
 def sample(columns, limit, seed=42):
+    if online:
+        from lightweight import points
+        return points(root, evidence, columns, w, args, n, limit, seed)
     return Q(
         "SELECT "
         + ",".join(map(quoted, dict.fromkeys(["row_id"] + columns)))
@@ -246,7 +268,7 @@ extended = st.sidebar.toggle(
 if page == "Metadata Explorer":
     metadata(query, fields if extended else [c for c in fields if c in core_fields], quoted)
 elif page == "Tutorial":
-    tutorial()
+    tutorial(online)
 elif page == "Overview":
     d = Q(
         f"SELECT count(*) cells,count(DISTINCT study_key) studies,count(DISTINCT {known('Sample_uid')}) samples,count(DISTINCT {known('Patient_uid')}) patients FROM cells"
@@ -318,6 +340,10 @@ elif page == "Overview":
         st.info("No known IDs for this measure. Choose Cells.")
         st.stop()
     hue = color if color in d else None
+    if online and hue and d[hue].nunique() > 250:
+        st.info("Choose a colour field with fewer categories or download the counts.")
+        table(full_counts, "overview_counts")
+        st.stop()
     fig = (
         px.treemap(d, path=[g], values="n")
         if kind == "Treemap"
@@ -353,14 +379,14 @@ elif page == "Atlas Analysis":
     mode = (
         st.segmented_control(
             "Analysis",
-            ["UMAP", "Composition", "Cross-tabs", "Gene expression"],
+            ["UMAP", "Composition", "Cross-tabs"] + ([] if online else ["Gene expression"]),
             default="UMAP",
         )
         or "UMAP"
     )
     if mode in ["UMAP", "Gene expression"]:
         limit = st.slider(
-            "Display cells", 1000, 250000, 30000, 1000, key="shared_limit"
+            "Display cells", 1000, 100000 if online else 250000, 30000, 1000, key="shared_limit"
         )
         seed = st.number_input("Sampling seed", 0, 999999, 42, key="shared_seed")
         size = st.slider("Point size", 1, 8, 3, key="shared_size")
@@ -381,7 +407,7 @@ elif page == "Atlas Analysis":
                     ]
                     if c in fields
                 ],
-                max_selections=12,
+                max_selections=6 if online else 12,
                 key="hover_fields",
                 format_func=lambda c: LABELS.get(c, c),
             )
@@ -447,13 +473,19 @@ elif page == "Atlas Analysis":
             "Colour panels",
             visual,
             default=["refined_cell_type", "Cancer"],
-            max_selections=6,
+            max_selections=2 if online else 6,
             format_func=lambda v: LABELS.get(v, v),
         )
         selected_annotations = [c for c in cs if c.startswith("refined_")]
         if selected_annotations:
             st.caption("AnnData obs columns · " + ", ".join(f"`{c}`" for c in selected_annotations))
         d = sample([x, y] + cs + hover, limit, seed)
+        if online:
+            method = f"sampled after filtering · seed {seed}" if len(d) < n else "all matching cells"
+            st.caption(f"Showing {len(d):,} of {n:,} cells · {method}. Use Composition for exact counts.")
+            if any(c in cats and d[c].nunique() > 250 for c in cs):
+                st.warning("Too many legend entries. Narrow the cohort or choose a broader colour field.")
+                st.stop()
         if cs:
             from plotly.subplots import make_subplots
 
@@ -581,6 +613,10 @@ elif page == "Atlas Analysis":
             * d.n
             / d.groupby(a if scale == "Row percentages" else b).n.transform("sum")
         )
+        if online and (d[b].nunique() > 250 or d[a].nunique() * d[b].nunique() > 100000):
+            st.info("Too many categories to render. Download the exact counts or narrow your filters.")
+            table(d, "aggregate")
+            st.stop()
         if mode == "Composition":
             chart(px.bar(d, x=a, y="value", color=b, labels=LABELS), "composition")
         else:
@@ -683,6 +719,12 @@ elif page == "Atlas Analysis":
             )
             download(d, "expression")
             table(s, "expression_summary")
+elif online:
+    st.header("Continue your analysis")
+    st.write("Download exact sample counts for this cohort or export the displayed coordinates in Atlas Analysis → UMAP. For expression and AnnData subsets, use the full release on your compute node.")
+    st.download_button("Save cohort settings", json.dumps(dict(where=w, parameters=args, matching_cells=n), default=str), "cohort.json")
+    if st.button("Prepare sample summary"):
+        table(Q("SELECT study_key, Sample_uid, count(*) cells FROM cells", " GROUP BY ALL"), "sample_summary")
 else:
     st.subheader("Take your analysis further")
     st.caption("Export the current global scope for independent Scanpy or R analysis.")

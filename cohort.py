@@ -1,6 +1,10 @@
 """Sample linkage, atlas queries and searchable study provenance."""
 
 import os
+import threading
+from contextlib import nullcontext
+
+_QUERY_SLOT = threading.Lock()
 from pathlib import Path
 
 import duckdb
@@ -85,13 +89,15 @@ def known(col):
 
 def execute(cache, evidence, sql, params=()):
     # Never expand the TSV into a 6.7M-row pandas table. Project only needed fields.
-    with duckdb.connect() as db:
-        db.execute("SET memory_limit='4GB'")
+    online = os.getenv("ATLAS_METADATA_ONLY") == "1"
+    with (_QUERY_SLOT if online else nullcontext()), duckdb.connect() as db:
+        db.execute("SET memory_limit='320MB'" if online else "SET memory_limit='4GB'")
         db.execute(
             "SET threads="
-            + str(max(1, min(4, int(os.getenv("SLURM_CPUS_PER_TASK", "4")))))
+            + ("1" if online else str(max(1, min(4, int(os.getenv("SLURM_CPUS_PER_TASK", "4"))))))
         )
-        db.read_parquet(str(Path(cache) / "genes.parquet")).create_view("genes")
+        if not online:
+            db.read_parquet(str(Path(cache) / "genes.parquet")).create_view("genes")
         db.read_parquet(str(Path(cache) / "cells.parquet")).create_view("raw_cells")
         extras = [
             f"coalesce({known('c.original_study')}, 'Atlas · ' || {known('c.Study')}, 'Unassigned') AS study_key"

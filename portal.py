@@ -460,7 +460,7 @@ def study_guide():
     st.button("Open Study Explorer", on_click=_open_studies, key="guide_studies", type="primary")
 
 
-def tutorial():
+def tutorial(online=False):
     st.header("Your atlas, step by step")
     st.caption(
         "Choose a workflow. Each guide connects a research question to the controls and output."
@@ -470,8 +470,7 @@ def tutorial():
             "Start here",
             "Study Explorer",
             "Compare cells",
-            "Explore genes",
-            "Export to Scanpy",
+            *([] if online else ["Explore genes", "Export to Scanpy"]),
         ]
     )
     guides = [
@@ -506,6 +505,8 @@ def tutorial():
             "Interactive exports are bounded and may be sampled.",
         ),
     ]
+    if online:
+        st.info("Filter first, then open Atlas Analysis. Paired UMAPs share a reproducible sample of up to 100,000 cells. Rare groups can be missed. Narrow your selection to see all cells below the cap. Counts use the full cohort. Use the local edition for expression and AnnData.")
     for tab, (title, steps, result, caution) in zip(tabs, guides):
         with tab:
             st.subheader(title)

@@ -2,6 +2,8 @@
 
 Explore **6,743,204 cells across 41,843 genes** from multiple cancer studies. The **SURFfilesender ZIP contains the full atlas** (`pan_cancer_atlas_release.h5ad`, about 70 GiB). You can use it directly for your own analysis in Python or R. GitHub provides the browser and launch scripts.
 
+**Want to browse without the H5AD?** The [metadata-only web edition](WEB.md) keeps every cached cell available for filtering and counting. Its linked UMAPs display up to 100,000 cells after filtering. Hosting requires a private deployment and a separate metadata cache.
+
 ## 1. Download and unpack the data
 
 Download `PanCancer-Atlas-Data.zip` and its `.sha256` file from SURFfilesender. Transfer both to a private project folder on the cluster that your compute node can access. Allow about **160 GiB** for the ZIP and extracted files. Replace `/path/to/project` below with that folder.

@@ -151,13 +151,20 @@ def show_studies(Q, table, evidence, chart, fields):
     )
     keys = ["study_key", "Sample_uid"]
     if strata.duplicated(keys).any():
-
-        def unique_labels(col):
-            values = sorted(set(col.dropna().astype(str)))
-            return " | ".join(values) if values else None
-
-        strata = strata.groupby(keys, dropna=False, as_index=False).agg(
-            {"cells": "sum", **{field: unique_labels for field in core}}
+        # Fold the small per-sample strata once. Keep conflicting labels and missing IDs.
+        merged = {}
+        for study, sample, count, *labels in strata.itertuples(index=False, name=None):
+            key = (study, None if pd.isna(sample) else sample)
+            if key not in merged:
+                merged[key] = [0, [set() for _ in core]]
+            merged[key][0] += count
+            for bucket, value in zip(merged[key][1], labels):
+                if pd.notna(value):
+                    bucket.add(str(value))
+        strata = pd.DataFrame(
+            [[*key, total, *(" | ".join(sorted(bucket)) or None for bucket in buckets)]
+             for key, (total, buckets) in merged.items()],
+            columns=keys + ["cells"] + core,
         )
     grouped = strata.rename(columns={field: "atlas__" + field for field in core})
     joined = records(grouped, evidence)

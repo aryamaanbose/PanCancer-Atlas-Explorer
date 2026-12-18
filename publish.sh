@@ -13,7 +13,7 @@ git clone --single-branch "$remote" "$work/repo"
 cd "$work/repo"
 base=$(git branch --show-current)
 git switch -c "$branch"
-files=(README.md DATA_README.md MAINTAINERS.md app.py portal.py polish.py study.py cohort.py expression.py exports.py build_atlas_cache.py requirements.txt Dockerfile compose.yaml .gitignore .dockerignore .streamlit/config.toml install.sh launch.sh launch.slurm release.py prepare_data_zip.sh snellius_release.sh package.slurm tests/synthetic.py tests/test_release.py)
+files=(README.md WEB.md online.py lightweight.py web_bundle.py benchmark_web.py launch_web.sh tests/test_web.py DATA_README.md MAINTAINERS.md app.py portal.py polish.py study.py cohort.py expression.py exports.py build_atlas_cache.py requirements.txt Dockerfile compose.yaml .gitignore .dockerignore .streamlit/config.toml install.sh launch.sh launch.slurm release.py prepare_data_zip.sh snellius_release.sh package.slurm tests/synthetic.py tests/test_release.py)
 mkdir -p tests .streamlit
 for f in "${files[@]}"; do
     if [[ -L "$f" || -L "$src/$f" ]]; then echo "Symlink refused for $f" >&2; exit 1; fi
