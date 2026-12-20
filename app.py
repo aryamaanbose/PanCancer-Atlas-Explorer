@@ -259,7 +259,7 @@ core_fields = {
     *(f"refined_l{i}" for i in range(6)), "refined_cell_type", "Cancer", "Subtype",
     "Tissue", "Organ", "site_primary_site", "site_sampling_site", "site_sample_type",
     "site_histology", "site_tissue_region", "site_treatment_status", "site_cell_enrichment",
-    "study_key", "assay", "cells_or_nuclei", "cnv_status",
+    "study_key", "assay", "cnv_status",
 }
 extended = st.sidebar.toggle(
     "Show additional metadata", key="extended_metadata",
@@ -380,7 +380,7 @@ elif page == "Atlas Analysis":
         st.segmented_control(
             "Analysis",
             ["UMAP", "Composition", "Cross-tabs"] + ([] if online else ["Gene expression"]),
-            default="UMAP",
+            default="UMAP", key="analysis_mode",
         )
         or "UMAP"
     )

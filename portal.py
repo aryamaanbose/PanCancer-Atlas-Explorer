@@ -101,7 +101,7 @@ TREE = {
     },
     "Experimental information": {
         "assay": ("Assay", "Sample", "Reported sequencing assay."),
-        "cells_or_nuclei": ("Cells or nuclei", "Sample", "Reported input material."),
+        "cells_or_nuclei": ("Reported input material", "Sample", "Source annotation for the single-cell RNA-seq sample."),
     },
     "Quality control": {
         "qc_n_counts": ("Count total", "Cell", "Stored count QC metric."),
@@ -389,7 +389,7 @@ def study_guide():
         )
     with st.expander("Methods · How was the tissue prepared, sequenced and processed?"):
         st.markdown(
-            "- **Preparation** — look for tissue preservation, dissociation, cells versus nuclei and "
+            "- **Preparation** — look for tissue preservation, dissociation and "
             "multiplexing. For the collection procedure and cell sorting, also check **Clinical**.\n"
             "- **Library and sequencing** — compare assay, chemistry version, library strategy, "
             "source, selection and molecule type. Check the sequencer named in the protocol against "
@@ -446,10 +446,10 @@ def study_guide():
         )
     st.markdown("#### Try it · Find liver metastases suitable for comparing immune cells")
     st.markdown(
-        "1. In the sidebar, select **Physical sampling site** = `Liver` and **Sample type** = "
+        "1. Under **Research cohort → Metadata filters**, add **Physical sampling site** = `Liver` and **Sample type** = "
         "`metastasis`. Keep **Primary site** separate so you can compare tumour origins.\n"
         "2. In **Clinical**, use **Inspect sample distribution** to choose cell enrichment. "
-        "Limit the table to `whole_tissue` if available. In **Methods**, check cells versus nuclei "
+        "Limit the table to `whole_tissue` if available. In **Methods**, check the assay "
         "and chemistry. Use the sidebar for criteria you want to keep across views.\n"
         "3. Review individual site, clinical and technical quotes in **Sample record**. "
         "Confirm the original study in **Publications**.\n"
@@ -460,83 +460,121 @@ def study_guide():
     st.button("Open Study Explorer", on_click=_open_studies, key="guide_studies", type="primary")
 
 
+def _guide_open(page, mode):
+    st.session_state["nav"] = page
+    if mode:
+        st.session_state["analysis_mode"] = mode
+
+
+def _guide_button(page, mode=None):
+    st.button(f"Open {mode or page}", on_click=_guide_open, args=(page, mode),
+              key="guide_" + (mode or page), type="primary")
+
+
 def tutorial(online=False):
-    st.header("Your atlas, step by step")
-    st.caption(
-        "Choose a workflow. Each guide connects a research question to the controls and output."
-    )
-    tabs = st.tabs(
-        [
-            "Start here",
-            "Study Explorer",
-            "Compare cells",
-            *([] if online else ["Explore genes", "Export to Scanpy"]),
-        ]
-    )
-    guides = [
-        (
-            "Explore the atlas",
-            "Overview → Group by Cancer → Cells",
-            "See the distribution of cells across cancer datasets.",
-            "Counts describe the atlas, not disease prevalence.",
-        ),
-        (
-            "Find the right cohort",
-            "Search studies → Check sample evidence → Apply your cohort",
-            "Use Compare for denominators, Publications for source links and Sample record for quotes. For a subset, choose a field in Clinical or Methods and apply the sample IDs.",
-            "Missing clinical information is not evidence of absence.",
-        ),
-        (
-            "Compare primary and metastatic tissue",
-            "Research cohort → Cancer + Sample type → Composition",
-            "Group by sample type and colour by refined L3.",
-            "Use site_sample_type for metastasis. Organ differences can reflect naming. Check source evidence and sorting protocols before comparing cell fractions.",
-        ),
-        (
-            "Explore a marker",
-            "Atlas Analysis → Gene expression → Select CD3D → Load",
-            "Compare expression UMAP, violin and dot plot.",
-            "Stored scale is unverified; unmeasured genes may appear as zero.",
-        ),
-        (
-            "Continue independently",
-            "Downloads → AnnData → All or selected genes → Build",
-            "Open the H5AD in Scanpy with expression and metadata aligned.",
-            "Interactive exports are bounded and may be sampled.",
-        ),
-    ]
-    if online:
-        st.info("Filter first, then open Atlas Analysis. Paired UMAPs share a reproducible sample of up to 100,000 cells. Rare groups can be missed. Narrow your selection to see all cells below the cap. Counts use the full cohort. Use the local edition for expression and AnnData.")
-    for tab, (title, steps, result, caution) in zip(tabs, guides):
-        with tab:
-            st.subheader(title)
-            parts = steps.split(" → ")
-            cols = st.columns(len(parts))
-            for i, (col, part) in enumerate(zip(cols, parts)):
-                with col:
-                    st.markdown(
-                        f'<div style="background:white;border:1px solid #dce6ed;border-top:4px solid #16828b;border-radius:12px;padding:18px;min-height:115px"><small>STEP {i + 1:02d}</small><h4>{part}</h4></div>',
-                        unsafe_allow_html=True,
-                    )
-            if title == "Find the right cohort":
-                study_guide()
-                continue
-            st.markdown("#### What you will get")
-            st.success(result)
-            st.info(caution)
-            if title == "Continue independently":
-                st.code(
-                    'import scanpy as sc\nadata = sc.read_h5ad("atlas_subset.h5ad")\nsc.pl.embedding(adata, basis="umap", color="refined_cell_type")',
-                    language="python",
-                )
-    st.markdown("### Understand the metadata before interpreting results")
+    st.header("Explore the single-cell RNA-seq atlas")
     st.markdown(
-        "**Study → Sample → Cell** · Patient IDs link samples where available. **L0 → L5** describes cell identity, not sample origin."
+        "Use **Research cohort** in the sidebar to choose studies and samples. "
+        "Your selection follows you across plots and tables. The buttons below open each view with your current filters."
     )
-    st.markdown("### Check study suitability")
-    st.markdown(
-        "**Sampling** · Compare physical sampling site with primary site. For a metastatic cohort, select the sample type and review individual evidence.  \n**Methods** · Compare cells versus nuclei, enrichment, chemistry, preservation and reference genome. Confirm each source measured the genes of interest.  \n**Reproducibility** · Save the cohort settings, sample table, gene identifiers and plot seed. Record your software revision and data checksums."
-    )
-    st.caption(
-        "Use Metadata Explorer for definitions, coverage and the observed hierarchy. Cells within a sample are not independent replicates."
-    )
+    names = ["Start here", "Study Explorer", "Composition", "Cross-tabs", "UMAP", "Metadata"]
+    if not online:
+        names.append("Gene expression")
+    tabs = st.tabs(names + ["Downloads"])
+    with tabs[0]:
+        st.subheader("Which cancers and samples are represented?")
+        st.markdown("""
+1. Open **Overview**. Leave **Studies** empty for the whole atlas, or select one or more studies in the sidebar.
+2. Set **Group by** to **Cancer**, **Colour by** to **Sample type** and **Measure** to **Cells**. Choose **Horizontal bar** to compare the number of cells recovered from each sample type.
+3. Switch **Measure** to **Samples** and then **Patients**. A study with many cells may have only a few donors. The same patient can contribute to several groups.
+4. Under **Metadata filters**, add **Cancer** and **Physical sampling site**, then choose values for each. Check **Matching cells** after each change.
+
+Multiple values within a field are alternatives. Different fields must all match. Use **Reset cohort** to start over.
+""")
+        _guide_button("Overview")
+    with tabs[1]:
+        study_guide()
+    with tabs[2]:
+        st.subheader("How does cell-type composition vary across studies?")
+        st.markdown("""
+1. In **Research cohort → Studies**, choose two studies. Under **Metadata filters**, choose a cancer and sampling site shared by both.
+2. Open **Atlas Analysis → Composition**. Set **Rows / group** to **Study (recovered or atlas)** and **Columns / colour** to **Refined L1 · Compartment**.
+3. Choose **Row percentages**. Each bar totals 100% of the matching cells in that study. Switch to **Counts** to see how many cells support each fraction.
+4. Change **Columns / colour** to **Refined L3 · Major cell type** for more detail. To compare primary and metastatic samples, group by **Sample type** instead.
+
+These are proportions of recovered single cells. A CD45-sorted sample can have a higher immune fraction than whole tissue because of sorting. Check **Study Explorer → Clinical → Inspect sample distribution** for cell enrichment before interpreting differences.
+""")
+        _guide_button("Atlas Analysis", "Composition")
+    with tabs[3]:
+        st.subheader("Where were metastatic samples collected?")
+        st.markdown("""
+1. Choose **Reset cohort** if you want all studies. Add **Sample type** in **Metadata filters** and select `metastasis`.
+2. Open **Atlas Analysis → Cross-tabs**. Set **Rows / group** to **Primary site** and **Columns / colour** to **Physical sampling site**.
+3. With **Counts**, each square shows matching cells for one tumour origin and collection site. Use **Row percentages** to compare collection sites within an origin. Use **Column percentages** to compare origins within a collection site.
+
+For example, a lung primary sampled in the liver contributes to the Lung row and Liver column. Use **Sample type** to identify metastases. A difference between site names alone is insufficient.
+""")
+        _guide_button("Atlas Analysis", "Cross-tabs")
+    with tabs[4]:
+        st.subheader("Do the same cell populations appear across studies?")
+        st.markdown("""
+1. Open **Atlas Analysis → UMAP**. In **Colour panels**, select **Refined L3 · Major cell type** and **Study (recovered or atlas)**.
+2. Expand **Cell inspection & plot appearance**. Under **Metadata shown when hovering over a cell**, add **Physical sampling site** and **Sample type**.
+3. Zoom into a cluster and compare the same region in both panels. Hover over a cell to read its annotations.
+""")
+        maximum = "100,000" if online else "250,000"
+        st.info(
+            f"Display cells starts at 30,000 and goes up to {maximum}. Both panels use the same cells, sampled after filtering. "
+            "Keep the same filters, display limit and sampling seed to repeat the view. "
+            "For rare groups, filter by cell type until Matching cells fits within the display limit. "
+            "Composition and Cross-tabs count every matching cell."
+        )
+        _guide_button("Atlas Analysis", "UMAP")
+    with tabs[5]:
+        st.subheader("Which annotation level should I use?")
+        st.markdown("""
+Open **Metadata Explorer** and use **Find a metadata field** to search for a label or AnnData column such as `refined_l3`. Select **Show example values** to inspect common labels.
+
+| Research question | Field |
+|---|---|
+| Which broad compartments are present? | Refined L1 · Compartment |
+| Which lineages make up a compartment? | Refined L2 · Lineage |
+| Which major cell types differ between groups? | Refined L3 · Major cell type |
+| Which subtypes are represented? | Refined L4 and L5 |
+| Which final label was assigned to each cell? | Refined cell type · Final label |
+
+Select **Load hierarchy with cell counts** to explore L0–L5. Use **Calculate atlas-wide field coverage** to check how often fields are informative. This page covers the full atlas even when your sidebar filters are active.
+""")
+        _guide_button("Metadata Explorer")
+    if not online:
+        with tabs[6]:
+            st.subheader("Where is a marker expressed?")
+            st.markdown("""
+1. Open **Atlas Analysis → Gene expression**. In **Genes**, search for a marker such as `CD3D`.
+2. Set **Group by** to **Refined L3 · Major cell type** and select **Load expression**.
+3. Compare the UMAP with the violin and dot plots. Check **Gene coverage by source** before interpreting zeros. Some studies may not have measured the gene.
+
+The plots and expression CSV use the displayed cells. Check the stored expression scale before comparing studies.
+""")
+            _guide_button("Atlas Analysis", "Gene expression")
+    with tabs[-1]:
+        st.subheader("How do I save this comparison?")
+        st.markdown(
+            "Use **Download CSV** below a composition plot or cross-tab to save the full grouped counts. "
+            "In **UMAP**, the CSV contains the displayed points. "
+            "For study details, use **Study Explorer → All fields** and retain `Sample_uid` to join records."
+        )
+        if online:
+            st.markdown(
+                "In **Downloads**, choose **Save cohort settings** and **Prepare sample summary**. "
+                "Record your UMAP seed and display limit separately. "
+                "For gene expression or AnnData exports, run the full edition with the SURFfilesender package."
+            )
+        else:
+            st.markdown(
+                "In **Downloads → Analysis-ready AnnData**, choose **All genes** or **Selected genes**, set the cell limit and check the export count. "
+                "Select **Build AnnData subset**. Cohorts above your limit are sampled with seed 42. "
+                "The export supports up to 20,000 cells and 30 million stored entries. "
+                "For the complete matrix, use `pan_cancer_atlas_release.h5ad` from SURFfilesender."
+            )
+        _guide_button("Downloads")

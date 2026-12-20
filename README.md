@@ -1,121 +1,66 @@
 # PanCancer Atlas Explorer
 
-Explore **6,743,204 cells across 41,843 genes** from multiple cancer studies. The **SURFfilesender ZIP contains the full atlas** (`pan_cancer_atlas_release.h5ad`, about 70 GiB). You can use it directly for your own analysis in Python or R. GitHub provides the browser and launch scripts.
+Explore **6,743,204 cells across 41,843 genes** in a pan-cancer single-cell RNA-seq atlas.
 
-**Want to browse without the H5AD?** The [metadata-only web edition](WEB.md) keeps every cached cell available for filtering and counting. Its linked UMAPs display up to 100,000 cells after filtering. Hosting requires a private deployment and a separate metadata cache.
+[Open the web app](https://pancancer-atlas-co.streamlit.app/) · [Run the full app](#run-the-full-app) · [Data guide](DATA_README.md)
 
-## 1. Download and unpack the data
+**Request access** from Aryamaan Bose at [a.bose1@amsterdamumc.nl](mailto:a.bose1@amsterdamumc.nl?subject=PanCancer%20Atlas%20Explorer%20access).
 
-Download `PanCancer-Atlas-Data.zip` and its `.sha256` file from SURFfilesender. Transfer both to a private project folder on the cluster that your compute node can access. Allow about **160 GiB** for the ZIP and extracted files. Replace `/path/to/project` below with that folder.
+Filter all cells by study, cancer or sampling site. Counts use every matching cell. Paired UMAPs display up to 100,000 cells sampled after filtering. For gene expression and AnnData exports, use the full app.
+
+## Where to start
+
+| I want to… | Go to |
+|---|---|
+| Compare cells, samples and patients by cancer | **Overview** → Group by **Cancer** → change **Measure** |
+| Find a study and check biopsy location, preparation, source quotes or DOI | **Study Explorer** → search by accession or author → **Clinical**, **Methods**, **Sample record** or **Publications** |
+| Compare cell-type proportions between studies | **Research cohort → Studies** → select two studies. In **Atlas Analysis → Composition**, group by study, colour by **Refined L3** and choose **Row percentages** |
+| Compare primary tumour sites with collection sites | **Atlas Analysis → Cross-tabs** → **Primary site** × **Physical sampling site** |
+| View the same cells by cell type and study | **Atlas Analysis → UMAP** → **Colour panels** |
+| Understand the refined L0–L5 hierarchy | **Metadata Explorer** → **Load hierarchy with cell counts** |
+
+Open **Tutorial** for worked examples and shortcuts to each view.
+
+## Run the full app
+
+Place the SURFfilesender ZIP and its checksum in a private project folder accessible from your compute node. Allow about 160 GiB for both the ZIP and extracted files. Run the following from that folder and stop if a checksum fails.
 
 ```bash
-cd /path/to/project
 umask 077
 sha256sum -c PanCancer-Atlas-Data.zip.sha256
-```
-
-Once the ZIP reports **OK**, extract it into a new folder with a ZIP64-compatible unzip tool.
-
-```bash
 mkdir atlas-data && unzip PanCancer-Atlas-Data.zip -d atlas-data
 (cd atlas-data && sha256sum -c SHA256SUMS.txt)
-```
-
-Check that every file reports **OK**. Keep the H5AD, `sample_metadata_final.tsv` and `atlas_cache/` together inside `atlas-data/`. The cache is ready to use.
-
-## 2. Get the app
-
-From the same project folder, clone the repository once.
-
-```bash
 git clone https://github.com/aryamaanbose/PanCancer-Atlas-Explorer.git
 cd PanCancer-Atlas-Explorer
 ```
 
-Keep `atlas-data/` beside `PanCancer-Atlas-Explorer/`. To update an existing clone, run `git pull --ff-only` inside it.
+Keep `atlas-data/` beside the repository. It contains the ready-to-use cache, sample metadata and the full `pan_cancer_atlas_release.h5ad` for independent analysis.
 
-## 3. Start on a compute node
-
-Open an interactive CPU session and load **Python 3.12**. Run the installer once, then use the launcher each time. [Docker](#docker-option) is optional.
+On an interactive compute node with Python 3.12, install once and launch.
 
 ```bash
-cd /path/to/project/PanCancer-Atlas-Explorer
 PYTHON=python3.12 bash install.sh
 bash launch.sh ../atlas-data 8501
 ```
 
-### Open the app
-
-Keep the launcher running. **Forwarding to your laptop is optional.** Choose the option that fits your session.
-
-- **Browser on the same compute node** (for example, inside a remote desktop) — open [http://127.0.0.1:8501](http://127.0.0.1:8501) directly.
-- **Cluster portal or remote IDE** — if your session provides a private preview for port **8501**, open the URL it provides.
-
-**Snellius OnDemand** users can start the launcher with the following command to allow the portal origin. Open the private preview for port 8501. If the launcher is already running, stop it first with Ctrl+C.
-
-```bash
-ATLAS_SNELLIUS_ONDEMAND=1 bash launch.sh ../atlas-data 8501
-```
+On **Snellius OnDemand**, replace the launch command with `ATLAS_SNELLIUS_ONDEMAND=1 bash launch.sh ../atlas-data 8501`. Open the private preview for port **8501** or [localhost](http://127.0.0.1:8501) in a browser on the compute node.
 
 <details>
-<summary>Optional · Open in your laptop browser via SSH</summary>
+<summary>Optional SSH tunnel or Docker</summary>
 
-If your cluster permits SSH to the compute node via the login host, run this in a terminal **on your laptop**. Replace the placeholders with your username, login host and the compute hostname printed by the launcher.
+If permitted, run this on your laptop and open [localhost](http://127.0.0.1:8501).
 
 ```bash
 ssh -N -J USER@LOGIN_HOST -L 127.0.0.1:8501:127.0.0.1:8501 USER@COMPUTE_HOST
 ```
 
-Keep the tunnel running and open [http://127.0.0.1:8501](http://127.0.0.1:8501) on your laptop. Press Ctrl+C in the tunnel terminal to disconnect.
-
-</details>
-
-When finished, press Ctrl+C in the launcher terminal and end your compute allocation.
-
-## What can I explore?
-
-| Question | Where to look |
-|---|---|
-| Which cancers and tissues are represented? | **Overview** compares cell, sample, patient and study counts. |
-| Which studies suit my analysis? | **Study Explorer** lets you search publications and accessions, compare primary and sampled sites, and review histology, treatment, assays, sequencing chemistry and source evidence where available. |
-| How do cell populations differ? | **Atlas Analysis** shows linked UMAPs, cell composition, cross-tabs and gene expression for your selected cohort. |
-| How are cells annotated? | **Metadata Explorer** shows the refined L0–L5 hierarchy, field definitions and coverage. |
-
-Overview and Metadata Explorer start with common research fields. Turn on **Show additional metadata** in the sidebar for identifiers, review flags and linked fields where available. This setting leaves the cohort unchanged.
-
-<details>
-<summary><strong>Study Explorer · What can I find for each sample?</strong></summary>
-
-Open **Tutorial → Study Explorer** for a worked example. Details vary by source.
-
-| View | What to check |
-|---|---|
-| Compare | Cells, samples, patients, linked records and cell composition by study |
-| Clinical | Primary tumour site, actual biopsy location, procedure, tissue region, enrichment, histology, stage and treatment |
-| Methods | Preservation, dissociation, cells or nuclei, assay, chemistry, sequencing, reference genome and processing |
-| Publications | Citation, DOI, PubMed ID and repository accessions |
-| Evidence | Sample matching, label confidence, conflicting annotations and review flags |
-| Sample record | Original site, clinical, technical and publication quotes for a sample ID |
-| All fields | Export sample annotations and join to AnnData using `Sample_uid` |
-
-Search returns whole matching studies within the current cohort. To carry only specific samples into analysis, filter the sample table and choose **Use these sample IDs in Atlas Analysis**.
-
-</details>
-
-**App downloads** include metadata, UMAP coordinates, expression tables and AnnData subsets with all or selected genes. UMAP and expression CSVs use the displayed cells. AnnData exports sample cohorts above your chosen cell limit, with a maximum of 20,000 cells and 30 million stored entries. For all cells, use the full H5AD from the ZIP.
-
-See the [data guide](DATA_README.md) for expression scale, gene availability and annotation caveats.
-
-## Docker option
-
-Where Docker is permitted, run this from the cloned repository. Compose builds the app and mounts the extracted data read-only.
+For Docker, run from the cloned repository instead of installing Python.
 
 ```bash
-cd /path/to/project/PanCancer-Atlas-Explorer
 export ATLAS_DATA_DIR="$PWD/../atlas-data"
 docker compose up --build
 ```
 
-Use the same [browser options](#open-the-app) above. Stop with `docker compose down`.
+</details>
 
-[Preparing a release for collaborators](MAINTAINERS.md)
+[Hosting the web app](WEB.md) · [Preparing a release](MAINTAINERS.md)

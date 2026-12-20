@@ -56,6 +56,13 @@ class WebTest(unittest.TestCase):
                 if page == "Atlas Analysis":
                     self.assertNotIn("Gene expression", app.segmented_control[1].options)
                     self.assertTrue(any("all matching cells" in c.value for c in app.caption))
+                if page == "Tutorial":
+                    guide = " ".join(item.value for item in app.markdown)
+                    self.assertIn("Rows / group", guide)
+                    self.assertNotIn("nuclei", guide.lower())
+                    self.assertNotIn("Open Gene expression", [b.label for b in app.button])
+                    next(b for b in app.button if b.label == "Open Composition").click().run()
+                    self.assertEqual(app.segmented_control[1].value, "Composition")
                 if page == "Downloads":
                     self.assertNotIn("Build AnnData subset", [b.label for b in app.button])
 

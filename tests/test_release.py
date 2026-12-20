@@ -240,6 +240,13 @@ class ReleaseTest(unittest.TestCase):
         guide = " ".join(item.value for item in test.markdown)
         for key in ["site_quote", "clinical_quote", "technical_quote", "paper_doi"]:
             self.assertIn(key, guide)
+        self.assertNotIn("nuclei", guide.lower())
+        self.assertIn("Atlas Analysis → Gene expression", guide)
+        for target in ("Composition", "Cross-tabs", "UMAP", "Gene expression"):
+            button("Open " + target)
+            self.assertEqual(test.segmented_control[1].value, target)
+            self.assertEqual(metric("Matching cells"), "11")
+            nav("Tutorial")
         button("Open Study Explorer")
         self.assertEqual(test.session_state["nav"], "Study Explorer")
         self.assertEqual(metric("Matching cells"), "11")
